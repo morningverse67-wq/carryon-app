@@ -1,4 +1,4 @@
-import { keyOk, fileKind, ghReuploads, numbers, kstDay, rowTime, BURST_MIN, HOME, ME_COOKIE, SINCE } from "../lib/stats.js";
+import { keyOk, fileKind, funnel, ghReuploads, numbers, kstDay, rowTime, srcTag, BURST_MIN, HOME, ME_COOKIE, SAME_MIN_KINDS, SCHEDULE_DAYS, SINCE } from "../lib/stats.js";
 
 // GET /admin?k=<ADMIN_KEY>: the website's numbers, in Korean. Without the right key it is a plain 404.
 // The page holds no key, no link back to itself and no script; only this Function talks to GitHub's API.
@@ -13,8 +13,8 @@ const BEGAN = { winstore: "2026-11-11", ios: SINCE, play: "2026-11-27" };  // th
 const DEV = { mac: "Mac", windows: "윈도우 PC", android: "안드로이드 폰", iphone: "아이폰", ipad: "아이패드", linux: "리눅스", chromeos: "크롬북", unknown: "알 수 없는 기기", other: "Mac 아닌 기기", "?": "기기 기록 전" };
 const on = d => d === "?" ? DEV[d] : (DEV[d] || d) + "에서";
 // The links' ?s= tags, as people read them. A tag that is not here shows as it is.
-const SRC = { ytch: "YouTube 채널 링크", ig: "인스타 프로필 링크", igdm: "인스타 DM", igst: "인스타 스토리", th: "스레드", threads: "스레드", x: "X", ph: "Product Hunt", github: "GitHub README" };
-const WHY = { mixed: "①", "other-device": "②", unknown: "③" };  // spelled out under the table and in 세는 법
+const SRC = { ytch: "YouTube 채널 링크", ig: "인스타 프로필 링크", igdm: "인스타 DM", igst: "인스타 스토리", th: "스레드", threads: "스레드", x: "X", ph: "Product Hunt", github: "GitHub README", gn: "GeekNews", dm: "물어본 사람에게 준 링크", tho: "스레드 다가가기", xo: "X 다가가기" };
+const WHY = { mixed: "①", "other-device": "②", unknown: "③", "same-minute": "④", schedule: "⑤" };  // spelled out under the table and in 세는 법
 const NEW_DAYS = 3;  // a bug report this recent gets a line at the top
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const num = n => Number(n || 0).toLocaleString("ko-KR");
@@ -65,6 +65,7 @@ ${stage("받기 버튼", s.downloads.d30, s.visits.d30, "f2", `방문의 ${pct(s
 ${stage("GitHub 파일 받기", ghFrom ? ghSum : "–", s.visits.d30, "f3", ghFrom ? `${md(ghFrom)}부터 잰 값 · 사이트 버튼 + GitHub에서 바로` : "매일 오전 10시 기록이 쌓이면 보여요")}
 </section>
 <p class="note">받기 버튼은 누른 순간을 세고, 파일을 실제로 받은 횟수는 GitHub가 세요. 자동 수집 의심 ${num(s.suspect.d30)}묶음은 받기에서 뺐어요.</p>
+${funnelSection(s, now, url)}
 
 <h2>30일 추이 <small>막대에 마우스를 올리거나 눌러 보면 그날 숫자</small></h2>
 <div class="grid two">
@@ -81,7 +82,7 @@ ${stage("GitHub 파일 받기", ghFrom ? ghSum : "–", s.visits.d30, "f3", ghFr
 <table><tr><th>날짜</th><th class="n">방문</th><th class="n">YouTube</th><th class="n">받기</th><th class="n">누름</th><th class="n">의심</th><th class="n">GitHub</th></tr>${days.slice().reverse().map(x => `<tr><td class="d">${md(x)}</td>${[v[x], yt[x], d[x], s.clickDays[x], s.suspectDays[x]].map(n => `<td class="n">${num(n)}</td>`).join("")}<td class="n">${x in s.ghDays ? num(s.ghDays[x]) : "–"}</td></tr>`).join("")}</table>
 <table><tr><th>날짜</th>${[...FILES, ...STORES].map(k => `<th class="n">${SHORT[k]}</th>`).join("")}</tr>${days.slice().reverse().map(x => `<tr><td class="d">${md(x)}</td>${[...FILES, ...STORES].map(k => `<td class="n">${num(s.kinds[k].days[x])}</td>`).join("")}</tr>`).join("")}</table>
 </details>
-${s.suspects.length ? `<details class="card"><summary>자동 수집 의심 ${num(s.suspect.d30)}묶음 보기</summary><table><tr><th>한국 시간</th><th>나라</th><th>종류 · 기기</th><th class="n">누름</th><th>이유</th></tr>${s.suspects.map(b => `<tr><td class="d">${new Date(b.t + 9 * 36e5).toISOString().slice(5, 16).replace("T", " ")}</td><td class="d">${esc(country(b.country))}</td><td>${esc(KIND[b.kind])} · ${esc(DEV[b.dev] || b.dev)}</td><td class="n">${num(b.clicks)}</td><td>${WHY[b.why]}</td></tr>`).join("")}</table><p class="note">① 유입 경로 없이 같은 날 여러 플랫폼 파일 ② 유입 경로 없이 PC가 다른 기기용 파일 ③ 기기를 알 수 없음</p></details>` : ""}
+${s.suspects.length ? `<details class="card"><summary>자동 수집 의심 ${num(s.suspect.d30)}묶음 보기</summary><table><tr><th>한국 시간</th><th>나라</th><th>종류 · 기기</th><th class="n">누름</th><th>이유</th></tr>${s.suspects.map(b => `<tr><td class="d">${new Date(b.t + 9 * 36e5).toISOString().slice(5, 16).replace("T", " ")}</td><td class="d">${esc(country(b.country))}</td><td>${esc(KIND[b.kind])} · ${esc(DEV[b.dev] || b.dev)}</td><td class="n">${num(b.clicks)}</td><td>${WHY[b.why]}</td></tr>`).join("")}</table><p class="note">① 유입 경로 없이 같은 날 여러 플랫폼 파일 ② 유입 경로 없이 PC가 다른 기기용 파일 ③ 기기를 알 수 없음 ④ 같은 분에 버튼 ${SAME_MIN_KINDS}종류 이상 ⑤ 같은 버튼을 ${SCHEDULE_DAYS}일 넘게 같은 시각에</p></details>` : ""}
 
 <h2>어디서 왔나 <small>최근 30일</small></h2>
 <div class="grid">
@@ -101,7 +102,7 @@ ${ghSection(gh, s, days)}
 <dt>방문</dt><dd>사이트를 연 횟수. 자동 프로그램, 미리보기 주소, 이 브라우저는 빼요.</dd>
 <dt>받기</dt><dd>버튼을 누른 묶음 수. 같은 나라·기기·경로에서 같은 버튼을 ${BURST_MIN}분 안에 다시 누르면 1로 쳐요.</dd>
 <dt>누름</dt><dd>버튼을 누른 횟수 그대로. 누른 순간을 세고, 받기를 끝낸 횟수는 GitHub 숫자예요.</dd>
-<dt>자동 수집 의심</dt><dd>① 유입 경로 없이 같은 날 같은 나라·기기가 여러 플랫폼 파일을 받음 ② 유입 경로 없이 PC가 다른 기기용 파일을 받음 ③ 기기를 알 수 없음. 이런 묶음은 받기에서 빼고 따로 세요.</dd>
+<dt>자동 수집 의심</dt><dd>① 유입 경로 없이 같은 날 같은 나라·기기가 여러 플랫폼 파일을 받음 ② 유입 경로 없이 PC가 다른 기기용 파일을 받음 ③ 기기를 알 수 없음 ④ 같은 분에 서로 다른 버튼 ${SAME_MIN_KINDS}종류 이상(링크 검사기) ⑤ 같은 나라·기기가 같은 버튼을 ${SCHEDULE_DAYS}일 이상 같은 분에 누름(예약된 자동 작업). ④⑤는 스토어 버튼과 꼬리표 링크에도 걸어요. 이런 묶음은 받기에서 빼고 따로 세요.</dd>
 <dt>우리 클릭</dt><dd>이 페이지를 연 브라우저는 표시 쿠키로 빼요. 방문자에게는 쿠키를 주지 않아요. ${md(SINCE)} 전 숫자에는 우리 확인 클릭이 섞여 있어요.</dd>
 <dt>날짜</dt><dd>한국 시간. 받기는 모든 기록을 한국 날짜로 바꿨고, 방문은 ${md(SINCE)} 전 기록만 오전 9시에 하루가 바뀌어요.</dd>
 <dt>Windows</dt><dd>11-11부터 버튼은 Microsoft Store로 가고 ZIP은 따로 세요. 그 전 Windows는 모두 ZIP이에요.</dd>
@@ -168,6 +169,18 @@ ${typeof gh === "string" ? "" : `<section class="card"><h3>릴리스별</h3><tab
 <h2>GitHub 저장소 <small>GitHub가 이틀쯤 뒤에 알려 주는 값</small></h2>
 <div class="grid two"><div class="tiles t2">${tile("저장소 조회 · 30일", traffic.views ?? "–")}${tile("clone · 30일", traffic.clones ?? "–", "", "자동 프로그램 포함")}</div>
 ${s.ghRefs.length ? rank("저장소 유입 경로", s.ghRefs, k => esc(k), [["n", "14일 순방문"]]) : ""}</div>`;
+}
+
+// 채널(?s=)별: 방문 → 받기 누름 → 스토어 설치 → 7일 뒤 활성. 뒤의 둘은 사이트가 모르는 칸이라 '스토어 콘솔에서'로 둠.
+// 기간은 주소의 &d=7|30|90(기본 30), &s=<꼬리표>면 그 꼬리표 한 줄만. 페이지는 키를 담지 않으니 링크 대신 주소를 고쳐 봄.
+function funnelSection(s, now, url) {
+  const d = [7, 30, 90].includes(+url.searchParams.get("d")) ? +url.searchParams.get("d") : 30, only = srcTag(url.searchParams.get("s"));
+  const rows = funnel(s.bursts, s.srcDays, kstDay(now - (d - 1) * 864e5)).filter(r => !only || r.k === "*" || r.k === only);
+  const name = k => k === "*" ? "<b>전체</b>" : k ? `${esc(SRC[k] || k)} <small>?s=${esc(k)}</small>` : "꼬리표 없음";
+  const store = '<td class="n"><small>스토어 콘솔에서</small></td>';
+  return `<h2>채널별 깔때기 <small>최근 ${d}일 · 주소 끝에 &amp;d=7·30·90, &amp;s=꼬리표를 붙여 바꿔 봐요</small></h2>
+<section class="card"><table><tr><th>채널</th><th class="n">방문</th><th class="n">받기 누름</th><th class="n">받기율</th><th class="n">파일 · 스토어로</th><th class="n">스토어 설치</th><th class="n">7일 뒤 활성</th></tr>${rows.map(r => `<tr><td>${name(r.k)}</td><td class="n">${num(r.visits)}</td><td class="n">${num(r.downloads)}</td><td class="n">${r.visits ? pct(r.downloads, r.visits) : "–"}</td><td class="n">${num(r.files)} · ${num(r.stores)}</td>${store}${store}</tr>`).join("")}</table>
+<p class="note">받기 누름은 자동 수집 의심을 뺀 묶음이에요. 꼬리표 없이 온 방문에서 누른 받기는 '꼬리표 없음'에 들어가요. 설치와 활성은 사이트가 알 수 없어요(앱은 사용 기록을 보내지 않아요): Google Play Console 획득 보고서의 utm_source=site, App Store Connect 앱 분석의 캠페인 site, Microsoft Partner Center 획득에서 봐요. Mac·Windows ZIP·APK는 GitHub 파일 받기까지만 보여요.</p></section>`;
 }
 
 const report = r => `<section class="card rep"><p class="note">${new Date(rowTime(r) + 9 * 36e5).toISOString().slice(5, 16).replace("T", " ")} · ${esc(country(r.country))} · ${esc(r.os || "기기 모름")} · ${esc(r.ver ? "버전 " + r.ver : "버전 모름")}${r.email ? ` · <a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ""}</p><p>${esc(r.body)}</p></section>`;
